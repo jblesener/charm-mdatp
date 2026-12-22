@@ -29,7 +29,7 @@ jobs:
     environment:
       name: ${{ inputs.channel == 'stable' && 'publish-stable' || 'publish' }}
     steps:
-      - uses: canonical/craft-actions/charmcraft/setup@v1
+      - uses: canonical/craft-actions/charmcraft/setup@88a0380ce7249ee4d7fc8afa3008b1f7d096f369 # v1
       - name: Validate revision
         env:
           REVISION: ${{ inputs.revision }}

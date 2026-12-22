@@ -203,7 +203,7 @@ def _install_key() -> bool:
         fingerprints = [
             line.split(":")[9].replace(" ", "").upper()
             for line in result.stdout.splitlines()
-            if line.startswith("fpr:")
+            if line.startswith("fpr:")  # codespell:ignore fpr
         ]
         if MICROSOFT_KEY_FINGERPRINT not in fingerprints:
             raise CommandError("Microsoft signing key fingerprint did not match")
