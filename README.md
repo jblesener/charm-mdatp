@@ -1,0 +1,118 @@
+# Microsoft Defender for Endpoint subordinate charm
+
+This charm installs and manages Microsoft Defender for Endpoint (`mdatp`) on
+Ubuntu Juju machines. Deploy it as a subordinate of the applications whose
+machines require endpoint protection.
+
+## Prerequisites
+
+- Juju 3.6 or 4.x.
+- Ubuntu 22.04, 24.04, or 26.04 on amd64 or arm64. Package a variant for the
+  matching Ubuntu base before deployment.
+- An appropriate Microsoft Defender for Endpoint server license and tenant.
+- A Linux onboarding package downloaded from Microsoft Defender's onboarding
+  page.
+- Outbound connectivity to Microsoft's package and Defender cloud endpoints.
+  TLS-intercepting and authenticated proxies are unsupported by Microsoft.
+
+## Deploy
+
+Create a Juju secret from the JSON onboarding file, grant it to the
+application, and configure the secret URI:
+
+```sh
+juju add-secret mdatp-onboarding onboarding#file=mdatp_onboard.json
+juju grant-secret mdatp-onboarding mdatp
+juju deploy ./mdatp_ubuntu-24.04-amd64.charm mdatp
+juju config mdatp onboarding-secret=secret:<secret-id>
+juju integrate <principal-application>:juju-info mdatp:juju-info
+```
+
+Juju may provide the secret URI directly from the `add-secret` command. The
+onboarding file is never stored in charm configuration and is not written to
+logs. Rotate the secret with:
+
+```sh
+juju update-secret mdatp-onboarding onboarding#file=new_onboard.json
+```
+
+The unit remains `waiting` until the onboarding secret exists and is granted.
+It becomes `active` only after the package, service, onboarding, managed
+configuration, and a JSON health check succeed.
+
+## Configuration
+
+| Option | Purpose |
+| --- | --- |
+| `proxy-secret` | Secret with a `proxy` key containing an unauthenticated static HTTP(S) proxy URL |
+| `repository-channel` | Microsoft channel: `prod`, `insiders-slow`, or `insiders-fast` |
+| `repository-mirror` | Optional Microsoft-compatible package mirror root |
+| `real-time-protection` | Enable or disable Defender real-time protection |
+| `cloud-protection` | Enable or disable cloud-delivered protection |
+| `automatic-sample-submission` | Use `safe` or `none` sample-submission consent |
+| `automatic-definition-update` | Enable automatic definition updates |
+| `scheduled-scan` | Disable scans, or schedule daily/weekly scans |
+| `scheduled-scan-type` | Weekly scan type (`quick` or `full`) |
+| `scheduled-scan-time` | Schedule start in `HH:MM` format |
+| `scheduled-scan-day` | Weekly day (`1` Sunday through `7` Saturday) |
+| `device-tag` | Microsoft Defender `GROUP` tag for portal device-group rules |
+
+The charm writes managed Defender JSON to
+`/etc/opt/microsoft/mdatp/managed/mdatp_managed.json`. Enterprise policies
+managed by the Defender portal take precedence over local managed preferences.
+The `device-tag` option assigns a tag consumed by portal rules; it does not
+create or modify Defender portal device groups.
+
+## Operations
+
+Run a quick, full, or custom scan:
+
+```sh
+juju run mdatp/0 scan type=quick
+juju run mdatp/0 scan type=full
+juju run mdatp/0 scan type=custom path=/var/log
+```
+
+Refresh package/configuration and Defender health:
+
+```sh
+juju run mdatp/0 refresh-health
+```
+
+Normal config reconciliation installs the newest `mdatp` package available from
+the selected channel. Transient apt lock or network failures are retried. A
+repository failure never removes a working Defender installation.
+
+The charm's stop/remove hooks remove `mdatp`, the charm-owned repository/keyring
+entries, managed preferences, and onboarding data. They do not remove unrelated
+Microsoft repositories or packages.
+
+## Juju compatibility
+
+The charm uses an Operator Framework range shared by Juju 3.6 and 4.x and
+declares only cross-version metadata. Action definitions explicitly reject
+unknown properties because Juju 3 and 4 otherwise use different defaults.
+Compatibility integration tests run the same lifecycle on both controller
+branches.
+
+## Development
+
+```sh
+uv lock
+tox run -e lint,unit
+charmcraft pack
+```
+
+Live integration tests require a tenant onboarding package, a Juju controller,
+and a principal charm:
+
+```sh
+export MDE_ONBOARDING_FILE=/absolute/path/to/mdatp_onboard.json
+export PRINCIPAL_CHARM=ubuntu
+tox run -e integration
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contributor workflow.
+See [RELEASING.md](RELEASING.md) for multi-base GitHub builds, Charmhub
+authentication, edge publication, channel promotion, rollback, and credential
+rotation.

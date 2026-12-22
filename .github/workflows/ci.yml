@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+        ops: ["2.17.1", "3.11.0"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv lock --check
+      - run: uv run --group lint ruff check src tests
+      - run: uv run --group lint ruff format --check src tests
+      - run: uv run --group lint codespell .
+      - run: uv run --group lint --group unit --group integration pyright
+      - name: Test locked toolchain
+        if: matrix.ops == '3.11.0'
+        run: PYTHONPATH=src uv run --group unit pytest tests/unit
+      - name: Test Juju 3.6-era Operator Framework
+        if: matrix.ops == '2.17.1'
+        run: >-
+          PYTHONPATH=src uv run --no-project
+          --with 'ops[testing]==2.17.1' --with 'pytest>=8,<10'
+          pytest -q tests/unit
+
+  build-charms:
+    name: Build ${{ matrix.platform }}
+    needs: unit
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04-amd64
+            base: ubuntu@22.04
+            architecture: amd64
+            runner: ubuntu-24.04
+          - platform: ubuntu-22.04-arm64
+            base: ubuntu@22.04
+            architecture: arm64
+            runner: ubuntu-24.04-arm
+          - platform: ubuntu-24.04-amd64
+            base: ubuntu@24.04
+            architecture: amd64
+            runner: ubuntu-24.04
+          - platform: ubuntu-24.04-arm64
+            base: ubuntu@24.04
+            architecture: arm64
+            runner: ubuntu-24.04-arm
+          - platform: ubuntu-26.04-amd64
+            base: ubuntu@26.04
+            architecture: amd64
+            runner: ubuntu-24.04
+          - platform: ubuntu-26.04-arm64
+            base: ubuntu@26.04
+            architecture: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: canonical/craft-actions/charmcraft/setup@v1
+      - name: Pack platform
+        run: charmcraft pack --platform "${{ matrix.platform }}"
+      - name: Validate artifacts
+        run: |
+          set -eu
+          artifact="$(find . -maxdepth 1 -name "*.charm" -print -quit)"
+          test -n "$artifact"
+          test "$(find . -maxdepth 1 -name "*.charm" | wc -l)" -eq 1
+          charmcraft analyse --format json "$artifact" > charm-analysis.json || true
+          python3 .github/scripts/validate-charm-analysis.py charm-analysis.json
+          uv run --no-project --with pyyaml \
+            .github/scripts/validate-charm-manifest.py "$artifact" \
+            --base "${{ matrix.base }}" \
+            --architecture "${{ matrix.architecture }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mdatp-${{ matrix.platform }}
+          path: "*.charm"
+          if-no-files-found: error
+          retention-days: 7
+
+  compatibility:
+    if: ${{ github.event_name == 'workflow_dispatch' && vars.RUN_MDATP_LIVE_INTEGRATION == 'true' }}
+    runs-on: self-hosted
+    strategy:
+      matrix:
+        juju-channel: ["3.6/stable", "4/stable"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo snap install juju --classic --channel "${{ matrix.juju-channel }}"
+      - run: juju bootstrap localhost mdatp-${{ strategy.job-index }}
+      - uses: canonical/craft-actions/charmcraft/setup@v1
+      - run: charmcraft pack --platform ubuntu-24.04-amd64
+      - name: Run live integration
+        env:
+          MDE_ONBOARDING_FILE: /tmp/mdatp-onboard.json
+          MDE_ONBOARDING_CONTENT: ${{ secrets.MDE_ONBOARDING_CONTENT }}
+          PRINCIPAL_CHARM: ubuntu
+        run: |
+          install -m 600 /dev/null "$MDE_ONBOARDING_FILE"
+          printf '%s' "$MDE_ONBOARDING_CONTENT" > "$MDE_ONBOARDING_FILE"
+          tox run -e integration
+    timeout-minutes: 90

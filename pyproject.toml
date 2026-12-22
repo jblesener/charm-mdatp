@@ -1,0 +1,73 @@
+[project]
+name = "mdatp"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "ops>=2.17,<4",
+]
+
+[dependency-groups]
+lint = [
+    "codespell>=2.4,<3",
+    "pyright>=1.1,<2",
+    "ruff~=0.16",
+]
+unit = [
+    "coverage[toml]>=7.15,<8",
+    "ops[testing]>=2.17,<4",
+    "pytest>=8,<10",
+]
+integration = [
+    "jubilant>=1.11,<2",
+    "pytest>=8,<10",
+    "pytest-jubilant>=2.1,<3",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.coverage.report]
+show_missing = true
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-ra"
+filterwarnings = [
+    "error",
+    "ignore:unclosed file.*charmcraft.yaml:ResourceWarning:scenario.state",
+    "ignore:Implicitly cleaning up <TemporaryDirectory.*:ResourceWarning",
+]
+
+[tool.ruff]
+line-length = 99
+lint.select = ["E", "W", "F", "C", "N", "D", "I001"]
+lint.ignore = [
+    "D105",
+    "D107",
+    "D203",
+    "D204",
+    "D213",
+    "D215",
+    "D400",
+    "D404",
+    "D406",
+    "D407",
+    "D408",
+    "D409",
+    "D413",
+]
+lint.per-file-ignores = {"tests/*" = ["D100", "D101", "D102", "D103", "D104"]}
+extend-exclude = ["__pycache__", "*.egg_info"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.codespell]
+skip = "build,lib,venv,icon.svg,.tox,.git,.mypy_cache,.ruff_cache,.coverage"
+ignore-words-list = "fpr"
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.10"
+typeCheckingMode = "basic"

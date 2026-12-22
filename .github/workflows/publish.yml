@@ -1,0 +1,126 @@
+name: Publish charm
+
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-mdatp
+  cancel-in-progress: false
+
+jobs:
+  validate-tag:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require a strict semantic version tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a tag such as v1.2.3; got $TAG" >&2
+            exit 1
+          fi
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: validate-tag
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04-amd64
+            base: ubuntu@22.04
+            architecture: amd64
+            runner: ubuntu-24.04
+          - platform: ubuntu-22.04-arm64
+            base: ubuntu@22.04
+            architecture: arm64
+            runner: ubuntu-24.04-arm
+          - platform: ubuntu-24.04-amd64
+            base: ubuntu@24.04
+            architecture: amd64
+            runner: ubuntu-24.04
+          - platform: ubuntu-24.04-arm64
+            base: ubuntu@24.04
+            architecture: arm64
+            runner: ubuntu-24.04-arm
+          - platform: ubuntu-26.04-amd64
+            base: ubuntu@26.04
+            architecture: amd64
+            runner: ubuntu-24.04
+          - platform: ubuntu-26.04-arm64
+            base: ubuntu@26.04
+            architecture: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: canonical/craft-actions/charmcraft/setup@v1
+      - name: Pack platform
+        run: charmcraft pack --platform "${{ matrix.platform }}"
+      - name: Validate artifact
+        run: |
+          set -eu
+          artifact="$(find . -maxdepth 1 -name "*.charm" -print -quit)"
+          test -n "$artifact"
+          test "$(find . -maxdepth 1 -name "*.charm" | wc -l)" -eq 1
+          charmcraft analyse --format json "$artifact" > charm-analysis.json || true
+          python3 .github/scripts/validate-charm-analysis.py charm-analysis.json
+          uv run --no-project --with pyyaml \
+            .github/scripts/validate-charm-manifest.py "$artifact" \
+            --base "${{ matrix.base }}" \
+            --architecture "${{ matrix.architecture }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: "*.charm"
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [validate-tag, build]
+    runs-on: ubuntu-24.04
+    environment:
+      name: publish
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Verify release set
+        run: |
+          set -eu
+          count="$(find dist -maxdepth 1 -name '*.charm' | wc -l)"
+          test "$count" -eq 6
+          sha256sum dist/*.charm > SHA256SUMS
+          cat SHA256SUMS
+      - name: Upload to Charmhub edge
+        uses: canonical/charming-actions/upload-charm@2.7.0
+        with:
+          credentials: ${{ secrets.CHARMHUB_CREDENTIALS }}
+          github-token: ${{ github.token }}
+          built-charm-path: dist/mdatp_ubuntu-22.04-amd64.charm,dist/mdatp_ubuntu-22.04-arm64.charm,dist/mdatp_ubuntu-24.04-amd64.charm,dist/mdatp_ubuntu-24.04-arm64.charm,dist/mdatp_ubuntu-26.04-amd64.charm,dist/mdatp_ubuntu-26.04-arm64.charm
+          channel: latest/edge
+          upload-image: false
+          destructive-mode: false
+          github-tag: false
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.charm SHA256SUMS \
+            --verify-tag \
+            --title "mdatp $GITHUB_REF_NAME" \
+            --generate-notes

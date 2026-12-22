@@ -1,0 +1,172 @@
+type: charm
+name: mdatp
+title: Microsoft Defender for Endpoint
+summary: Install and manage Microsoft Defender for Endpoint on Linux machines.
+description: |
+  A machine subordinate charm that installs Microsoft Defender for Endpoint,
+  onboards the machine to a Defender tenant, and reconciles protection settings.
+
+  The charm manages Microsoft's signed apt repository, package upgrades,
+  health, proxying, device tags, and scheduled or on-demand scans. Tenant
+  onboarding data and proxy credentials are supplied only through Juju secrets.
+
+platforms:
+  ubuntu-22.04-amd64:
+    build-on: [ubuntu@22.04:amd64]
+    build-for: [ubuntu@22.04:amd64]
+  ubuntu-22.04-arm64:
+    build-on: [ubuntu@22.04:arm64]
+    build-for: [ubuntu@22.04:arm64]
+  ubuntu-24.04-amd64:
+    build-on: [ubuntu@24.04:amd64]
+    build-for: [ubuntu@24.04:amd64]
+  ubuntu-24.04-arm64:
+    build-on: [ubuntu@24.04:arm64]
+    build-for: [ubuntu@24.04:arm64]
+  ubuntu-26.04-amd64:
+    build-on: [ubuntu@26.04:amd64]
+    build-for: [ubuntu@26.04:amd64]
+  ubuntu-26.04-arm64:
+    build-on: [ubuntu@26.04:arm64]
+    build-for: [ubuntu@26.04:arm64]
+
+subordinate: true
+
+assumes:
+  - juju >= 3.6
+
+requires:
+  juju-info:
+    interface: juju-info
+    scope: container
+
+parts:
+  charm:
+    plugin: uv
+    source: .
+    build-snaps:
+      - astral-uv
+    override-prime: |
+      craftctl default
+      cat > "${CRAFT_PRIME}/dispatch" <<'EOF'
+      #!/bin/sh
+      dispatch_path="$(dirname "$(realpath "$0")")"
+      venv_bin_path="${dispatch_path}/venv/bin"
+      python_path="${venv_bin_path}/python"
+      if [ ! -e "${python_path}" ]; then
+          mkdir -p "${venv_bin_path}"
+          ln -s "$(which python3)" "${python_path}"
+      fi
+      export PYTHONPATH="${dispatch_path}/lib:${dispatch_path}/src"
+      export LD_LIBRARY_PATH="${dispatch_path}/usr/lib:${dispatch_path}/lib:${dispatch_path}/usr/lib/$(uname -m)-linux-gnu"
+      cd "${dispatch_path}"
+      exec "${python_path}" src/charm.py
+      EOF
+      chmod 0755 "${CRAFT_PRIME}/dispatch" "${CRAFT_PRIME}/src/charm.py"
+
+config:
+  options:
+    onboarding-secret:
+      description: |
+        Juju secret containing the Microsoft Defender onboarding package in an
+        "onboarding" key. Create and grant the secret before setting this
+        option.
+      type: secret
+    proxy-secret:
+      description: |
+        Optional Juju secret containing a static, unauthenticated HTTP(S)
+        proxy URL in a "proxy" key. Microsoft does not support authenticated or
+        TLS-intercepting proxies.
+      type: secret
+    repository-channel:
+      description: Microsoft package channel. Changing channels requires reinstall.
+      type: string
+      default: prod
+      enum:
+        - prod
+        - insiders-slow
+        - insiders-fast
+    repository-mirror:
+      description: |
+        Optional Microsoft-compatible package mirror root, such as
+        https://packages.microsoft.com. The charm appends /ubuntu/<release>.
+      type: string
+      default: ""
+    real-time-protection:
+      description: Enable Microsoft Defender real-time protection.
+      type: boolean
+      default: true
+    cloud-protection:
+      description: Enable cloud-delivered protection.
+      type: boolean
+      default: true
+    automatic-sample-submission:
+      description: Enable automatic sample submission using the safe consent level.
+      type: boolean
+      default: true
+    automatic-definition-update:
+      description: Enable automatic security intelligence updates.
+      type: boolean
+      default: true
+    scheduled-scan:
+      description: Scheduled scan cadence.
+      type: string
+      default: disabled
+      enum:
+        - disabled
+        - daily
+        - weekly
+    scheduled-scan-type:
+      description: Scan type used by the configured schedule.
+      type: string
+      default: quick
+      enum:
+        - quick
+        - full
+    scheduled-scan-time:
+      description: 24-hour scheduled scan time in HH:MM format.
+      type: string
+      default: "03:00"
+    scheduled-scan-day:
+      description: Day for weekly scans (1=Sunday through 7=Saturday).
+      type: int
+      default: 1
+      minimum: 1
+      maximum: 7
+    device-tag:
+      description: |
+        Optional Microsoft Defender GROUP tag used for dynamic device-group
+        assignment. Only the GROUP tag is supported by the Linux client.
+      type: string
+      default: ""
+    log-level:
+      description: Charm log level.
+      type: string
+      default: info
+      enum:
+        - debug
+        - info
+        - warning
+        - error
+
+actions:
+  scan:
+    description: Run a Microsoft Defender on-demand scan.
+    additionalProperties: false
+    params:
+      type:
+        type: string
+        enum: [quick, full, custom]
+        default: quick
+        description: Scan type.
+      path:
+        type: string
+        description: Absolute path required for a custom scan.
+      ignore-exclusions:
+        type: boolean
+        default: false
+        description: Ignore exclusions during a custom scan.
+    required: [type]
+  refresh-health:
+    description: Reconcile the machine and return Microsoft Defender health.
+    additionalProperties: false

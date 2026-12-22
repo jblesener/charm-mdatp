@@ -1,0 +1,55 @@
+name: Promote charm revision
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Charmhub revision to promote
+        required: true
+        type: string
+      channel:
+        description: Target channel
+        required: true
+        type: choice
+        options:
+          - beta
+          - candidate
+          - stable
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-mdatp
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    environment:
+      name: ${{ inputs.channel == 'stable' && 'publish-stable' || 'publish' }}
+    steps:
+      - uses: canonical/craft-actions/charmcraft/setup@v1
+      - name: Validate revision
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          case "$REVISION" in
+            ''|*[!0-9]*) echo "revision must be a positive integer" >&2; exit 1 ;;
+          esac
+          test "$REVISION" -gt 0
+      - name: Promote tested revision
+        env:
+          CHARMCRAFT_AUTH: ${{ secrets.CHARMHUB_CREDENTIALS }}
+        run: >-
+          charmcraft release mdatp
+          --revision "${{ inputs.revision }}"
+          --channel "latest/${{ inputs.channel }}"
+      - name: Record promotion
+        run: |
+          {
+            echo "### Charmhub promotion"
+            echo "- Revision: \`${{ inputs.revision }}\`"
+            echo "- Channel: \`latest/${{ inputs.channel }}\`"
+            echo "- Actor: \`@${{ github.actor }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
