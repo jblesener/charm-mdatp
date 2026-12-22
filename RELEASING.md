@@ -65,13 +65,13 @@ an exported login credential:
 
 ```sh
 charmcraft login
-charmcraft login --export
+charmcraft login --export=secret.txt --channel=latest/edge --permission=package-manage --permission=package-view --charm=mdatp --ttl 31536000
 charmcraft whoami
 ```
 
 Create a GitHub deployment environment named `publish` and add one
 environment secret named `CHARMHUB_CREDENTIALS` containing the exact exported
-value. Configure the environment with:
+value from secret.txt. Configure the environment with:
 
 - required reviewers for production publication;
 - the repository's protected release tags or default branch as the permitted
@@ -153,6 +153,12 @@ The publish workflow then:
 4. requires the protected `publish` environment;
 5. uploads the complete set to `latest/edge`; and
 6. publishes a GitHub Release with all charm files and `SHA256SUMS`.
+
+Publication is idempotent: if Charmhub rejects artifacts that already exist,
+the workflow verifies that the matching files are already released to
+`latest/edge` before continuing. Re-running also refreshes the assets on an
+existing GitHub Release instead of failing because the tag was published
+previously.
 
 Approve the environment deployment only after confirming the tag, actor, and
 source commit. After publication, verify:

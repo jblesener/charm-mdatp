@@ -108,6 +108,8 @@ jobs:
           sha256sum dist/*.charm > SHA256SUMS
           cat SHA256SUMS
       - name: Upload to Charmhub edge
+        id: upload
+        continue-on-error: true
         uses: canonical/charming-actions/upload-charm@1753e0803f70445132e92acd45c905aba6473225 # 2.7.0
         with:
           credentials: ${{ secrets.CHARMHUB_CREDENTIALS }}
@@ -117,11 +119,21 @@ jobs:
           upload-image: false
           destructive-mode: false
           github-tag: false
+      - name: Verify Charmhub edge
+        run: |
+          python3 .github/scripts/validate-charmhub-release.py \
+            dist/*.charm \
+            --charm mdatp \
+            --channel latest/edge
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.charm SHA256SUMS \
-            --verify-tag \
-            --title "mdatp $GITHUB_REF_NAME" \
-            --generate-notes
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.charm SHA256SUMS --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.charm SHA256SUMS \
+              --verify-tag \
+              --title "mdatp $GITHUB_REF_NAME" \
+              --generate-notes
+          fi
