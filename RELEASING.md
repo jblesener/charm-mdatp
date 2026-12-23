@@ -154,11 +154,11 @@ The publish workflow then:
 5. uploads the complete set to `latest/edge`; and
 6. publishes a GitHub Release with all charm files and `SHA256SUMS`.
 
-Publication is idempotent: if Charmhub rejects artifacts that already exist,
-the workflow verifies that the matching files are already released to
-`latest/edge` before continuing. Re-running also refreshes the assets on an
-existing GitHub Release instead of failing because the tag was published
-previously.
+Publication is idempotent: the workflow attempts every platform independently,
+so an existing artifact cannot prevent a changed platform from uploading.
+It then verifies that every artifact is released to `latest/edge` by hash
+before continuing. Re-running also refreshes the assets on an existing GitHub
+Release instead of failing because the tag was published previously.
 
 Approve the environment deployment only after confirming the tag, actor, and
 source commit. After publication, verify:

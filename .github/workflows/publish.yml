@@ -100,6 +100,7 @@ jobs:
           pattern: release-*
           path: dist
           merge-multiple: true
+      - uses: canonical/craft-actions/charmcraft/setup@88a0380ce7249ee4d7fc8afa3008b1f7d096f369 # v1
       - name: Verify release set
         run: |
           set -eu
@@ -108,17 +109,14 @@ jobs:
           sha256sum dist/*.charm > SHA256SUMS
           cat SHA256SUMS
       - name: Upload to Charmhub edge
-        id: upload
-        continue-on-error: true
-        uses: canonical/charming-actions/upload-charm@1753e0803f70445132e92acd45c905aba6473225 # 2.7.0
-        with:
-          credentials: ${{ secrets.CHARMHUB_CREDENTIALS }}
-          github-token: ${{ github.token }}
-          built-charm-path: dist/mdatp_ubuntu-22.04-amd64.charm,dist/mdatp_ubuntu-22.04-arm64.charm,dist/mdatp_ubuntu-24.04-amd64.charm,dist/mdatp_ubuntu-24.04-arm64.charm,dist/mdatp_ubuntu-26.04-amd64.charm,dist/mdatp_ubuntu-26.04-arm64.charm
-          channel: latest/edge
-          upload-image: false
-          destructive-mode: false
-          github-tag: false
+        env:
+          CHARMCRAFT_AUTH: ${{ secrets.CHARMHUB_CREDENTIALS }}
+        run: |
+          set -u
+          for artifact in dist/*.charm; do
+            echo "Uploading $artifact"
+            charmcraft upload --format json --release latest/edge "$artifact" || true
+          done
       - name: Verify Charmhub edge
         run: |
           python3 .github/scripts/validate-charmhub-release.py \
