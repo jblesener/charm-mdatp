@@ -145,6 +145,23 @@ def test_scan_action_returns_result(monkeypatch: pytest.MonkeyPatch):
     assert ctx.action_results == {"result": "scan completed"}
 
 
+def test_scan_action_defaults_to_quick(monkeypatch: pytest.MonkeyPatch):
+    ctx = testing.Context(MdatpCharm)
+    calls = []
+    monkeypatch.setattr("charm.mdatp.health", lambda: {"healthy": "true"})
+    monkeypatch.setattr(
+        "charm.mdatp.scan",
+        lambda scan_type, path, ignore_exclusions: (
+            calls.append((scan_type, path, ignore_exclusions)) or "scan completed"
+        ),
+    )
+
+    ctx.run(ctx.on.action("scan"), testing.State())
+
+    assert calls == [("quick", None, False)]
+    assert ctx.action_results == {"result": "scan completed"}
+
+
 def test_stop_removes_only_through_lifecycle_helpers(
     monkeypatch: pytest.MonkeyPatch,
 ):

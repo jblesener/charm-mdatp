@@ -166,7 +166,6 @@ actions:
         type: boolean
         default: false
         description: Ignore exclusions during a custom scan.
-    required: [type]
   refresh-health:
     description: Reconcile the machine and return Microsoft Defender health.
     additionalProperties: false

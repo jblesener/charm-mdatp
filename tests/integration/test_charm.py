@@ -34,7 +34,7 @@ def test_deployment_is_healthy_and_scannable(deployed: jubilant.Juju):
     assert status.apps["mdatp"].is_active
     result = deployed.run("mdatp/0", "refresh-health")
     assert result.results["healthy"].lower() == "true"
-    scan = deployed.run("mdatp/0", "scan", params={"type": "quick"})
+    scan = deployed.run("mdatp/0", "scan")
     assert scan.results["result"]
 
 
