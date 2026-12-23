@@ -10,6 +10,7 @@ def defaults(**overrides):
         "repository-channel": "prod",
         "repository-mirror": "",
         "real-time-protection": True,
+        "pua-protection": "block",
         "cloud-protection": True,
         "automatic-sample-submission": True,
         "automatic-definition-update": True,
@@ -29,6 +30,12 @@ def test_managed_preferences_are_deterministic():
     assert result["antivirusEngine"] == {
         "enforcementLevel": "real_time",
         "scheduledScan": "enabled",
+        "threatTypeSettings": [
+            {
+                "key": "potentially_unwanted_application",
+                "value": "block",
+            }
+        ],
     }
     assert result["scheduledScan"]["dailyConfiguration"]["timeOfDay"] == 195
     assert result["cloudService"]["proxy"] == "http://proxy.example:3128"
@@ -42,6 +49,7 @@ def test_managed_preferences_are_deterministic():
         ({"repository-channel": "custom"}, "repository-channel"),
         ({"repository-mirror": "file:///tmp/repo"}, "HTTP"),
         ({"device-tag": "bad\nvalue"}, "device-tag"),
+        ({"pua-protection": "invalid"}, "pua-protection"),
     ],
 )
 def test_invalid_configuration_is_rejected(override, message):
@@ -56,3 +64,17 @@ def test_weekly_configuration_includes_scan_type():
     result = json.loads(state.managed_preferences(None))
     weekly = result["scheduledScan"]["weeklyConfiguration"]
     assert weekly == {"dayOfWeek": 7, "scanType": "quick", "timeOfDay": 195}
+
+
+@pytest.mark.parametrize("mode", ["off", "audit", "block"])
+def test_pua_protection_modes_are_managed(mode):
+    state = DesiredState.from_config(defaults(**{"pua-protection": mode}))
+
+    result = json.loads(state.managed_preferences(None))
+
+    assert result["antivirusEngine"]["threatTypeSettings"] == [
+        {
+            "key": "potentially_unwanted_application",
+            "value": mode,
+        }
+    ]

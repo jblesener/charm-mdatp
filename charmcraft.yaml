@@ -96,6 +96,14 @@ config:
       description: Enable Microsoft Defender real-time protection.
       type: boolean
       default: true
+    pua-protection:
+      description: Potentially unwanted application protection mode.
+      type: string
+      default: block
+      enum:
+        - "off"
+        - audit
+        - block
     cloud-protection:
       description: Enable cloud-delivered protection.
       type: boolean

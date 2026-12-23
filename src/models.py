@@ -28,6 +28,7 @@ class DesiredState:
     channel: str
     repository_mirror: str
     real_time_protection: bool
+    pua_protection: str
     cloud_protection: bool
     automatic_sample_submission: bool
     automatic_definition_update: bool
@@ -48,6 +49,10 @@ class DesiredState:
         if schedule.scan_type not in {"quick", "full"}:
             raise ConfigurationError("scheduled-scan-type must be quick or full")
         _validate_time(schedule.time_of_day)
+
+        pua_protection = _string(config, "pua-protection")
+        if pua_protection not in {"off", "audit", "block"}:
+            raise ConfigurationError("pua-protection must be off, audit, or block")
 
         channel = _string(config, "repository-channel")
         if channel not in {"prod", "insiders-slow", "insiders-fast"}:
@@ -70,6 +75,7 @@ class DesiredState:
             channel=channel,
             repository_mirror=mirror,
             real_time_protection=_boolean(config, "real-time-protection"),
+            pua_protection=pua_protection,
             cloud_protection=_boolean(config, "cloud-protection"),
             automatic_sample_submission=_boolean(config, "automatic-sample-submission"),
             automatic_definition_update=_boolean(config, "automatic-definition-update"),
@@ -81,6 +87,12 @@ class DesiredState:
         """Render Microsoft's managed JSON profile."""
         antivirus: dict[str, object] = {
             "enforcementLevel": ("real_time" if self.real_time_protection else "disabled"),
+            "threatTypeSettings": [
+                {
+                    "key": "potentially_unwanted_application",
+                    "value": self.pua_protection,
+                }
+            ],
         }
         if self.schedule.cadence != "disabled":
             antivirus["scheduledScan"] = "enabled"

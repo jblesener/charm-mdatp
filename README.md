@@ -48,6 +48,7 @@ configuration, and a JSON health check succeed.
 | `repository-channel` | Microsoft channel: `prod`, `insiders-slow`, or `insiders-fast` |
 | `repository-mirror` | Optional Microsoft-compatible package mirror root |
 | `real-time-protection` | Enable or disable Defender real-time protection |
+| `pua-protection` | Potentially unwanted application policy: `off`, `audit`, or `block` |
 | `cloud-protection` | Enable or disable cloud-delivered protection |
 | `automatic-sample-submission` | Use `safe` or `none` sample-submission consent |
 | `automatic-definition-update` | Enable automatic definition updates |

@@ -13,6 +13,7 @@ def _state(**overrides):
         "repository-channel": "prod",
         "repository-mirror": "",
         "real-time-protection": True,
+        "pua-protection": "block",
         "cloud-protection": True,
         "automatic-sample-submission": True,
         "automatic-definition-update": True,
