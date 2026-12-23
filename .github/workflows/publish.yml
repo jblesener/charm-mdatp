@@ -112,10 +112,34 @@ jobs:
         env:
           CHARMCRAFT_AUTH: ${{ secrets.CHARMHUB_CREDENTIALS }}
         run: |
-          set -u
+          set -eu
           for artifact in dist/*.charm; do
-            echo "Uploading $artifact"
-            charmcraft upload --format json --release latest/edge "$artifact" || true
+            uploaded=false
+            for attempt in 1 2 3 4; do
+              echo "Uploading $artifact (attempt $attempt/4)"
+              if output="$(charmcraft upload \
+                --format json --release latest/edge "$artifact" 2>&1)"; then
+                printf '%s\n' "$output"
+                uploaded=true
+                break
+              fi
+              printf '%s\n' "$output"
+              revision="$(printf '%s\n' "$output" | sed -nE \
+                's/.*[Rr]evision of the existing package is: ([0-9]+).*/\1/p' | tail -1)"
+              if [ -n "$revision" ]; then
+                echo "Releasing existing revision $revision for $artifact"
+                if charmcraft release mdatp \
+                  --revision "$revision" --channel latest/edge; then
+                  uploaded=true
+                  break
+                fi
+              fi
+              echo "::warning::$artifact upload attempt $attempt failed; retrying"
+              sleep 10
+            done
+            if [ "$uploaded" != true ]; then
+              echo "::warning::$artifact could not be uploaded; release verification follows"
+            fi
           done
       - name: Verify Charmhub edge
         run: |

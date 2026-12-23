@@ -156,9 +156,12 @@ The publish workflow then:
 
 Publication is idempotent: the workflow attempts every platform independently,
 so an existing artifact cannot prevent a changed platform from uploading.
-It then verifies that every artifact is released to `latest/edge` by hash
-before continuing. Re-running also refreshes the assets on an existing GitHub
-Release instead of failing because the tag was published previously.
+Transient connection failures are retried, and an upload accepted by Charmhub
+before a connection dropped is recovered by releasing its reported existing
+revision. The workflow then verifies that every artifact is released to
+`latest/edge` by hash before continuing. Re-running also refreshes the assets on
+an existing GitHub Release instead of failing because the tag was published
+previously.
 
 Approve the environment deployment only after confirming the tag, actor, and
 source commit. After publication, verify:
