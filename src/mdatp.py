@@ -39,13 +39,7 @@ def reconcile(state: DesiredState, *, onboarding: str, proxy: str | None) -> boo
 
 def health() -> dict[str, str]:
     """Return a non-secret subset of mdatp health."""
-    result = run(["/usr/bin/mdatp", "health", "--output", "json"])
-    try:
-        health_data = json.loads(result.stdout)
-    except json.JSONDecodeError as error:
-        raise HealthError("mdatp health returned invalid JSON") from error
-    if not isinstance(health_data, dict):
-        raise HealthError("mdatp health returned an invalid response")
+    health_data = _health_data()
     keys = (
         "healthy",
         "app_version",
@@ -55,7 +49,7 @@ def health() -> dict[str, str]:
         "automatic_definition_update_enabled",
         "cloud_enabled",
         "licensed",
-        "edr_machine_tags",
+        "edr_device_tags",
     )
     summary = {
         key: str(health_data[key])
@@ -65,6 +59,18 @@ def health() -> dict[str, str]:
     if health_data.get("healthy") is not True:
         raise HealthError("Microsoft Defender reports unhealthy")
     return summary
+
+
+def _health_data() -> dict[str, object]:
+    """Return the Defender health response as structured data."""
+    result = run(["/usr/bin/mdatp", "health", "--output", "json"])
+    try:
+        health_data = json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        raise HealthError("mdatp health returned invalid JSON") from error
+    if not isinstance(health_data, dict):
+        raise HealthError("mdatp health returned an invalid response")
+    return health_data
 
 
 def version() -> str | None:
@@ -112,7 +118,7 @@ def _set_device_tag(tag: str) -> None:
         if result.returncode not in {0, 1, 2}:
             raise CommandError("unable to clear the Microsoft Defender device tag")
         return
-    run(
+    result = run(
         [
             "/usr/bin/mdatp",
             "edr",
@@ -122,5 +128,27 @@ def _set_device_tag(tag: str) -> None:
             "GROUP",
             "--value",
             tag,
-        ]
+        ],
+        check=False,
     )
+    if result.returncode == 0:
+        return
+    if result.returncode == 2 and _group_device_tag(_health_data()) == tag:
+        return
+    raise CommandError(
+        f"unable to set the Microsoft Defender device tag (status {result.returncode})"
+    )
+
+
+def _group_device_tag(health_data: dict[str, object]) -> str | None:
+    tags = health_data.get("edr_device_tags")
+    if not isinstance(tags, list):
+        return None
+    for item in tags:
+        if (
+            isinstance(item, dict)
+            and item.get("key") == "GROUP"
+            and isinstance(item.get("value"), str)
+        ):
+            return item["value"]
+    return None
