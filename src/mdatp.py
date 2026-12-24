@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import time
 from pathlib import Path
 
 from models import DesiredState
@@ -12,6 +14,13 @@ from system import CommandError, atomic_write, remove_if_present, run
 ONBOARDING_PATH = Path("/etc/opt/microsoft/mdatp/mdatp_onboard.json")
 MANAGED_CONFIG_PATH = Path("/etc/opt/microsoft/mdatp/managed/mdatp_managed.json")
 SERVICE_NAME = "mdatp"
+TAG_UNCHANGED_MARKER = "same as the current value"
+TAG_SET_ATTEMPTS = 12
+TAG_SET_DELAY = 5
+HEALTH_WAIT_ATTEMPTS = 12
+HEALTH_WAIT_DELAY = 5
+
+logger = logging.getLogger(__name__)
 
 
 class HealthError(CommandError):
@@ -34,7 +43,24 @@ def reconcile(state: DesiredState, *, onboarding: str, proxy: str | None) -> boo
     if changed:
         run(["/usr/bin/systemctl", "restart", SERVICE_NAME])
     _set_device_tag(state.device_tag)
+    _wait_until_healthy()
     return changed
+
+
+def _wait_until_healthy() -> None:
+    """Give Defender about a minute to report healthy after a (re)start or boot.
+
+    Returns either way; the caller's health() check decides the final status.
+    """
+    for attempt in range(HEALTH_WAIT_ATTEMPTS):
+        if attempt:
+            time.sleep(HEALTH_WAIT_DELAY)
+        try:
+            if _health_data().get("healthy") is True:
+                return
+        except CommandError:
+            pass
+    logger.warning("Microsoft Defender did not report healthy within the wait period")
 
 
 def health() -> dict[str, str]:
@@ -118,30 +144,63 @@ def _set_device_tag(tag: str) -> None:
         if result.returncode not in {0, 1, 2}:
             raise CommandError("unable to clear the Microsoft Defender device tag")
         return
-    result = run(
-        [
-            "/usr/bin/mdatp",
-            "edr",
-            "tag",
-            "set",
-            "--name",
-            "GROUP",
-            "--value",
-            tag,
-        ],
-        check=False,
-    )
-    if result.returncode == 0:
-        return
-    if result.returncode == 2 and _group_device_tag(_health_data()) == tag:
-        return
+    # Right after boot Defender can take a while before it accepts tag changes or
+    # reports its tags, so retry the whole check-and-set for about a minute.
+    for attempt in range(TAG_SET_ATTEMPTS):
+        if attempt:
+            time.sleep(TAG_SET_DELAY)
+        if _current_group_device_tag() == tag:
+            return
+        result = run(
+            [
+                "/usr/bin/mdatp",
+                "edr",
+                "tag",
+                "set",
+                "--name",
+                "GROUP",
+                "--value",
+                tag,
+            ],
+            check=False,
+        )
+        if result.returncode == 0:
+            return
+        output = f"{result.stdout}\n{result.stderr}"
+        # mdatp exits 2 when the tag already has this value.
+        if result.returncode == 2 and TAG_UNCHANGED_MARKER in output.lower():
+            return
+        logger.warning(
+            "mdatp edr tag set exited with status %s (attempt %s/%s): %s",
+            result.returncode,
+            attempt + 1,
+            TAG_SET_ATTEMPTS,
+            " ".join(output.split())[:200] or "no output",
+        )
     raise CommandError(
         f"unable to set the Microsoft Defender device tag (status {result.returncode})"
     )
 
 
-def _group_device_tag(health_data: dict[str, object]) -> str | None:
-    tags = health_data.get("edr_device_tags")
+def _current_group_device_tag() -> str | None:
+    """Return the GROUP device tag, or None when Defender does not report it.
+
+    `mdatp health --output json` omits the tags, so read the single field, which
+    prints a JSON list such as [{"key":"GROUP","value":"example"}].
+    """
+    try:
+        result = run(
+            ["/usr/bin/mdatp", "health", "--field", "edr_device_tags"],
+            check=False,
+        )
+    except CommandError:
+        return None
+    if result.returncode != 0:
+        return None
+    try:
+        tags = json.loads(result.stdout.strip() or "[]")
+    except json.JSONDecodeError:
+        return None
     if not isinstance(tags, list):
         return None
     for item in tags:
