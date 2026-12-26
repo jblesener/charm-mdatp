@@ -1,0 +1,62 @@
+name: Integration tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Integration (Juju ${{ matrix.juju-channel }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        juju-channel: ["3.6/stable", "4/stable"]
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.juju-channel }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - name: Set up Juju, LXD and Charmcraft
+        env:
+          JUJU_CHANNEL: ${{ matrix.juju-channel }}
+        run: |
+          sudo snap install --classic concierge
+          sudo concierge prepare -p machine --juju-channel "$JUJU_CHANNEL"
+      - name: Pack the charm
+        run: charmcraft pack --platform ubuntu-24.04-amd64
+      - name: Run integration tests
+        env:
+          CHARM_BASE: ubuntu@24.04
+          # Empty for pull requests from forks, which then skip the tenant tests.
+          MDE_ONBOARDING_CONTENT: ${{ secrets.MDE_ONBOARDING_CONTENT }}
+        run: |
+          if [ -n "$MDE_ONBOARDING_CONTENT" ]; then
+            export MDE_ONBOARDING_FILE="$RUNNER_TEMP/mdatp-onboard.json"
+            install -m 600 /dev/null "$MDE_ONBOARDING_FILE"
+            printf '%s' "$MDE_ONBOARDING_CONTENT" > "$MDE_ONBOARDING_FILE"
+          fi
+          unset MDE_ONBOARDING_CONTENT
+          uvx --with 'tox-uv>=1,<2' tox run -e integration -- -rs --juju-dump-logs "$RUNNER_TEMP/juju-logs"
+      - name: Show the end of the Juju log
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP"/juju-logs/*.log || true
+      - name: Require the tenant tests
+        # Skipped tests still pass, so don't let main look tested when it wasn't.
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        env:
+          HAS_ONBOARDING: ${{ secrets.MDE_ONBOARDING_CONTENT != '' }}
+        run: |
+          if [ "$HAS_ONBOARDING" != true ]; then
+            echo "::error::Tenant tests were skipped: set the MDE_ONBOARDING_CONTENT secret"
+            exit 1
+          fi

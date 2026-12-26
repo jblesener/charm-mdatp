@@ -24,17 +24,38 @@ systemd, real secrets, or the Defender cloud.
 - Update the pinned Microsoft signing-key fingerprint only after independently
   verifying a documented Microsoft key rotation.
 
-## Live integration
+## Integration tests
 
-Opt-in integration tests deploy a subordinate beside a principal and require
-`MDE_ONBOARDING_FILE`. They exercise install, health, rotation, scans, upgrade,
-and removal. Run them separately under Juju 3.6 and 4.x:
+The integration tests deploy the packed charm beside a principal in a LXD
+virtual machine. With a machine controller bootstrapped on LXD:
 
 ```sh
-export MDE_ONBOARDING_FILE=/path/to/test-onboarding.json
-export PRINCIPAL_CHARM=ubuntu
+charmcraft pack --platform ubuntu-24.04-amd64
+export MDE_ONBOARDING_FILE=/absolute/path/to/test-onboarding.json
 tox run -e integration
 ```
+
+Without `MDE_ONBOARDING_FILE`, only the tests that don't need a Defender tenant
+run: deployment, integration, waiting for the secret, package installation with a
+dummy onboarding file, and removal. With it, the tests also cover onboarding,
+health, scans, and secret rotation. Use a test tenant, because each run onboards
+a new device.
+
+Set `CHARM_BASE` (default `ubuntu@24.04`) to match a charm packed for another
+base, and `PRINCIPAL_CHARM` (default `ubuntu`) to use another principal. If your
+host can't run virtual machines, set `MACHINE_VIRT_TYPE=container` to run the
+tests that don't need a tenant.
+
+The `Integration tests` workflow runs on pull requests and on every change to
+`main`, under Juju 3.6 and 4. It reads the onboarding package from the
+`MDE_ONBOARDING_CONTENT` repository secret:
+
+```sh
+gh secret set MDE_ONBOARDING_CONTENT < test-onboarding.json
+```
+
+Pull requests from forks can't read the secret, so they skip the tenant tests.
+On `main`, the workflow fails if the secret is missing.
 
 New Ubuntu bases need a corresponding charm build/CI job, Microsoft support
 matrix verification, and a real package-install test. Defender preference keys

@@ -104,15 +104,6 @@ tox run -e lint,unit
 charmcraft pack
 ```
 
-Live integration tests require a tenant onboarding package, a Juju controller,
-and a principal charm:
-
-```sh
-export MDE_ONBOARDING_FILE=/absolute/path/to/mdatp_onboard.json
-export PRINCIPAL_CHARM=ubuntu
-tox run -e integration
-```
-
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contributor workflow.
 See [RELEASING.md](RELEASING.md) for multi-base GitHub builds, Charmhub
 authentication, edge publication, channel promotion, rollback, and credential
