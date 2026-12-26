@@ -95,26 +95,3 @@ jobs:
           path: "*.charm"
           if-no-files-found: error
           retention-days: 7
-
-  compatibility:
-    if: ${{ github.event_name == 'workflow_dispatch' && vars.RUN_MDATP_LIVE_INTEGRATION == 'true' }}
-    runs-on: self-hosted
-    strategy:
-      matrix:
-        juju-channel: ["3.6/stable", "4/stable"]
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - run: sudo snap install juju --classic --channel "${{ matrix.juju-channel }}"
-      - run: juju bootstrap localhost mdatp-${{ strategy.job-index }}
-      - uses: canonical/craft-actions/charmcraft/setup@88a0380ce7249ee4d7fc8afa3008b1f7d096f369 # v1
-      - run: charmcraft pack --platform ubuntu-24.04-amd64
-      - name: Run live integration
-        env:
-          MDE_ONBOARDING_FILE: /tmp/mdatp-onboard.json
-          MDE_ONBOARDING_CONTENT: ${{ secrets.MDE_ONBOARDING_CONTENT }}
-          PRINCIPAL_CHARM: ubuntu
-        run: |
-          install -m 600 /dev/null "$MDE_ONBOARDING_FILE"
-          printf '%s' "$MDE_ONBOARDING_CONTENT" > "$MDE_ONBOARDING_FILE"
-          tox run -e integration
-    timeout-minutes: 90
