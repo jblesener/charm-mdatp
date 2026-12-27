@@ -162,6 +162,16 @@ def test_scan_action_defaults_to_quick(monkeypatch: pytest.MonkeyPatch):
     assert ctx.action_results == {"result": "scan completed"}
 
 
+def test_relation_broken_removes_defender(monkeypatch: pytest.MonkeyPatch):
+    calls = []
+    monkeypatch.setattr("charm.mdatp.remove", lambda: calls.append("files"))
+    monkeypatch.setattr("charm.packages.remove", lambda: calls.append("package"))
+    ctx = testing.Context(MdatpCharm)
+    relation = testing.SubordinateRelation("juju-info")
+    ctx.run(ctx.on.relation_broken(relation), testing.State(relations={relation}))
+    assert calls == ["files", "package"]
+
+
 def test_stop_removes_only_through_lifecycle_helpers(
     monkeypatch: pytest.MonkeyPatch,
 ):

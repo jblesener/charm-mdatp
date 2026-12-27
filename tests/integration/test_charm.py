@@ -37,6 +37,14 @@ def _mdatp_unit(juju: jubilant.Juju) -> str:
     return next(iter(juju.status().get_units("mdatp")))
 
 
+def _waiting_for_secret(status: jubilant.Status) -> bool:
+    units = status.get_units("mdatp").values()
+    return bool(units) and all(
+        unit.is_waiting and "onboarding-secret is required" in unit.workload_status.message
+        for unit in units
+    )
+
+
 def _installed_items(juju: jubilant.Juju) -> set[str]:
     """Return which of the package and the charm's files are on the machine."""
     task = juju.exec(
@@ -71,14 +79,7 @@ def onboarded(deployed: jubilant.Juju) -> tuple[jubilant.Juju, jubilant.SecretUR
 
 
 def test_waits_for_onboarding_secret(deployed: jubilant.Juju):
-    def waiting_for_secret(status: jubilant.Status) -> bool:
-        units = status.get_units("mdatp").values()
-        return bool(units) and all(
-            unit.is_waiting and "onboarding-secret is required" in unit.workload_status.message
-            for unit in units
-        )
-
-    deployed.wait(waiting_for_secret, error=jubilant.any_error, timeout=1200)
+    deployed.wait(_waiting_for_secret, error=jubilant.any_error, timeout=1200)
 
 
 @without_tenant
@@ -134,6 +135,13 @@ def test_secret_rotation_converges(onboarded: tuple[jubilant.Juju, jubilant.Secr
 
 
 def test_removal_cleans_the_machine(deployed: jubilant.Juju):
+    if not os.environ.get("MDE_ONBOARDING_FILE"):
+        # The dummy onboarding leaves the unit blocked, and Juju 4 removes a blocked unit without
+        # running its stop and remove hooks: https://github.com/juju/juju/issues/23787
+        # Clear the secret first, as the README tells users to do.
+        deployed.config("mdatp", reset="onboarding-secret")
+        deployed.wait(_waiting_for_secret, error=jubilant.any_error, timeout=600)
+
     # Without this, the test would pass on a machine where nothing was installed.
     assert _installed_items(deployed) == {"mdatp installed", *OWNED_PATHS}
 

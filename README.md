@@ -84,9 +84,21 @@ Normal config reconciliation installs the newest `mdatp` package available from
 the selected channel. Transient apt lock or network failures are retried. A
 repository failure never removes a working Defender installation.
 
-The charm's stop/remove hooks remove `mdatp`, the charm-owned repository/keyring
-entries, managed preferences, and onboarding data. They do not remove unrelated
+When the charm is removed, it removes `mdatp`, the charm-owned repository/keyring
+entries, managed preferences, and onboarding data. It does not remove unrelated
 Microsoft repositories or packages.
+
+On Juju 4, removing the charm while a unit is `blocked` can skip this
+cleanup and leave Defender installed, because of
+[a Juju bug](https://github.com/juju/juju/issues/23787). If `juju status` shows a
+`blocked` unit, clear the onboarding secret and wait for the unit to change to
+`waiting` before you remove the charm:
+
+```sh
+juju config mdatp --reset onboarding-secret
+juju status mdatp --watch 5s
+juju remove-relation <principal-application>:juju-info mdatp:juju-info
+```
 
 ## Juju compatibility
 
