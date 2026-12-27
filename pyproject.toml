@@ -31,6 +31,10 @@ validate = [
     "pyyaml>=6,<7",
 ]
 
+# On Python 3.10, tox needs an old filelock with known vulnerabilities.
+[tool.uv.dependency-groups]
+tox = {requires-python = ">=3.11"}
+
 [tool.coverage.run]
 branch = true
 source = ["src"]
