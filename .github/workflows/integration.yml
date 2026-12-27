@@ -40,7 +40,7 @@ jobs:
       - name: Run integration tests
         env:
           CHARM_BASE: ubuntu@24.04
-        run: uvx --with 'tox-uv>=1,<2' tox run -e integration -- -rs --juju-dump-logs "$RUNNER_TEMP/juju-logs"
+        run: uv run --locked --only-group tox tox run -e integration -- -rs --juju-dump-logs "$RUNNER_TEMP/juju-logs"
       # The tenant tests depend on a secret and on Microsoft's service, so they never fail the job.
       - name: Run tenant tests (non-blocking)
         id: tenant
@@ -55,7 +55,7 @@ jobs:
           install -m 600 /dev/null "$MDE_ONBOARDING_FILE"
           printf '%s' "$MDE_ONBOARDING_CONTENT" > "$MDE_ONBOARDING_FILE"
           unset MDE_ONBOARDING_CONTENT
-          uvx --with 'tox-uv>=1,<2' tox run -e integration -- -rs --juju-dump-logs "$RUNNER_TEMP/juju-logs"
+          uv run --locked --only-group tox tox run -e integration -- -rs --juju-dump-logs "$RUNNER_TEMP/juju-logs"
       - name: Report the tenant tests
         if: ${{ !cancelled() }}
         env:

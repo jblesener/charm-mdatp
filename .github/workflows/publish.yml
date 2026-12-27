@@ -73,7 +73,7 @@ jobs:
           test "$(find . -maxdepth 1 -name "*.charm" | wc -l)" -eq 1
           charmcraft analyse --format json "$artifact" > charm-analysis.json || true
           python3 .github/scripts/validate-charm-analysis.py charm-analysis.json
-          uv run --no-project --with pyyaml \
+          uv run --locked --only-group validate \
             .github/scripts/validate-charm-manifest.py "$artifact" \
             --base "${{ matrix.base }}" \
             --architecture "${{ matrix.architecture }}"
