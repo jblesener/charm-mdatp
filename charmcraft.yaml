@@ -39,6 +39,7 @@ requires:
   juju-info:
     interface: juju-info
     scope: container
+    optional: false
 
 parts:
   charm:
