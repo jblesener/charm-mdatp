@@ -7,8 +7,7 @@ machines require endpoint protection.
 ## Prerequisites
 
 - Juju 3.6 or 4.x.
-- Ubuntu 22.04, 24.04, or 26.04 on amd64 or arm64. Package a variant for the
-  matching Ubuntu base before deployment.
+- Ubuntu 22.04, 24.04, or 26.04 on amd64 or arm64.
 - An appropriate Microsoft Defender for Endpoint server license and tenant.
 - A Linux onboarding package downloaded from Microsoft Defender's onboarding
   page.
@@ -17,20 +16,38 @@ machines require endpoint protection.
 
 ## Deploy
 
-Create a Juju secret from the JSON onboarding file, grant it to the
-application, and configure the secret URI:
+Deploy the charm from Charmhub. There is no stable release yet, so use the
+`latest/edge` channel:
+
+```sh
+juju deploy mdatp --channel latest/edge
+```
+
+Match the base of the principal, for example with `--base ubuntu@22.04`.
+
+Create a Juju secret from the JSON onboarding file:
 
 ```sh
 juju add-secret mdatp-onboarding onboarding#file=mdatp_onboard.json
+```
+
+The command prints the secret URI, `secret:<secret-id>`. Grant the secret to the
+application, then set `onboarding-secret` to the URI:
+
+```sh
 juju grant-secret mdatp-onboarding mdatp
-juju deploy ./mdatp_ubuntu-24.04-amd64.charm mdatp
 juju config mdatp onboarding-secret=secret:<secret-id>
+```
+
+Integrate `mdatp` with a deployed principal application. As a subordinate, `mdatp`
+has no units until you do this:
+
+```sh
 juju integrate <principal-application>:juju-info mdatp:juju-info
 ```
 
-Juju may provide the secret URI directly from the `add-secret` command. The
-onboarding file is never stored in charm configuration and is not written to
-logs. Rotate the secret with:
+The onboarding file is never stored in charm configuration and is not written
+to logs. Rotate the secret with:
 
 ```sh
 juju update-secret mdatp-onboarding onboarding#file=new_onboard.json
@@ -114,6 +131,12 @@ branches.
 uv lock
 tox run -e lint,unit
 charmcraft pack
+```
+
+To deploy a locally packed charm, use its path:
+
+```sh
+juju deploy ./mdatp_ubuntu-24.04-amd64.charm --base ubuntu@24.04
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contributor workflow.
