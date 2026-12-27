@@ -22,6 +22,14 @@ integration = [
     "pytest>=8,<10",
     "pytest-jubilant>=2.1,<3",
 ]
+# The workflows run these tools from uv.lock, so that uv checks their hashes.
+tox = [
+    "tox>=4,<5",
+    "tox-uv>=1,<2",
+]
+validate = [
+    "pyyaml>=6,<7",
+]
 
 [tool.coverage.run]
 branch = true
