@@ -14,6 +14,9 @@ jobs:
     name: Integration (Juju ${{ matrix.juju-channel }})
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    env:
+      # False for pull requests from forks, which can't read secrets.
+      HAS_ONBOARDING: ${{ secrets.MDE_ONBOARDING_CONTENT != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -37,26 +40,32 @@ jobs:
       - name: Run integration tests
         env:
           CHARM_BASE: ubuntu@24.04
-          # Empty for pull requests from forks, which then skip the tenant tests.
+        run: uvx --with 'tox-uv>=1,<2' tox run -e integration -- -rs --juju-dump-logs "$RUNNER_TEMP/juju-logs"
+      # The tenant tests depend on a secret and on Microsoft's service, so they never fail the job.
+      - name: Run tenant tests (non-blocking)
+        id: tenant
+        if: env.HAS_ONBOARDING == 'true'
+        continue-on-error: true
+        timeout-minutes: 60
+        env:
+          CHARM_BASE: ubuntu@24.04
           MDE_ONBOARDING_CONTENT: ${{ secrets.MDE_ONBOARDING_CONTENT }}
         run: |
-          if [ -n "$MDE_ONBOARDING_CONTENT" ]; then
-            export MDE_ONBOARDING_FILE="$RUNNER_TEMP/mdatp-onboard.json"
-            install -m 600 /dev/null "$MDE_ONBOARDING_FILE"
-            printf '%s' "$MDE_ONBOARDING_CONTENT" > "$MDE_ONBOARDING_FILE"
-          fi
+          export MDE_ONBOARDING_FILE="$RUNNER_TEMP/mdatp-onboard.json"
+          install -m 600 /dev/null "$MDE_ONBOARDING_FILE"
+          printf '%s' "$MDE_ONBOARDING_CONTENT" > "$MDE_ONBOARDING_FILE"
           unset MDE_ONBOARDING_CONTENT
           uvx --with 'tox-uv>=1,<2' tox run -e integration -- -rs --juju-dump-logs "$RUNNER_TEMP/juju-logs"
-      - name: Show the end of the Juju log
-        if: failure()
-        run: tail -n 200 "$RUNNER_TEMP"/juju-logs/*.log || true
-      - name: Require the tenant tests
-        # Skipped tests still pass, so don't let main look tested when it wasn't.
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+      - name: Report the tenant tests
+        if: ${{ !cancelled() }}
         env:
-          HAS_ONBOARDING: ${{ secrets.MDE_ONBOARDING_CONTENT != '' }}
+          OUTCOME: ${{ steps.tenant.outcome }}
         run: |
           if [ "$HAS_ONBOARDING" != true ]; then
-            echo "::error::Tenant tests were skipped: set the MDE_ONBOARDING_CONTENT secret"
-            exit 1
+            echo "::notice::Tenant tests didn't run: the MDE_ONBOARDING_CONTENT secret isn't available"
+          elif [ "$OUTCOME" != success ]; then
+            echo "::warning::Tenant tests didn't pass (outcome: $OUTCOME). This doesn't fail the job"
           fi
+      - name: Show the end of the Juju logs
+        if: ${{ failure() || steps.tenant.outcome == 'failure' }}
+        run: tail -n 200 "$RUNNER_TEMP"/juju-logs/*.log || true

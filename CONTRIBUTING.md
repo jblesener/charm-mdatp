@@ -54,8 +54,9 @@ The `Integration tests` workflow runs on pull requests and on every change to
 gh secret set MDE_ONBOARDING_CONTENT < test-onboarding.json
 ```
 
-Pull requests from forks can't read the secret, so they skip the tenant tests.
-On `main`, the workflow fails if the secret is missing.
+The tenant tests run in a separate, non-blocking step. If the secret is missing, as
+it is for pull requests from forks, the step is skipped and the workflow shows a
+notice. If the tests fail, the workflow shows a warning but still passes.
 
 New Ubuntu bases need a corresponding charm build/CI job, Microsoft support
 matrix verification, and a real package-install test. Defender preference keys
