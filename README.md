@@ -1,8 +1,10 @@
-# Microsoft Defender for Endpoint subordinate charm
+# Endpoint protection charm for Microsoft Defender
 
 This charm installs and manages Microsoft Defender for Endpoint (`mdatp`) on
 Ubuntu Juju machines. Deploy it as a subordinate of the applications whose
 machines require endpoint protection.
+
+This is a community project. It is not affiliated with or endorsed by Microsoft.
 
 ## Prerequisites
 
@@ -144,3 +146,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 See [RELEASING.md](RELEASING.md) for multi-base GitHub builds, Charmhub
 authentication, edge publication, channel promotion, rollback, and credential
 rotation.
+
+## Trademarks
+
+Microsoft and Microsoft Defender are trademarks of the Microsoft group of companies.

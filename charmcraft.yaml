@@ -1,6 +1,6 @@
 type: charm
 name: mdatp
-title: Microsoft Defender for Endpoint
+title: Endpoint protection charm for Microsoft Defender
 summary: Install and manage Microsoft Defender for Endpoint on Linux machines.
 description: |
   A machine subordinate charm that installs Microsoft Defender for Endpoint,
@@ -9,6 +9,10 @@ description: |
   The charm manages Microsoft's signed apt repository, package upgrades,
   health, proxying, device tags, and scheduled or on-demand scans. Tenant
   onboarding data and proxy credentials are supplied only through Juju secrets.
+
+  This is a community charm. It is not affiliated with or endorsed by Microsoft.
+  Microsoft and Microsoft Defender are trademarks of the Microsoft group of
+  companies.
 
 links:
   documentation: https://github.com/jblesener/charm-mdatp/blob/main/README.md
@@ -71,6 +75,12 @@ parts:
       exec "${python_path}" src/charm.py
       EOF
       chmod 0755 "${CRAFT_PRIME}/dispatch" "${CRAFT_PRIME}/src/charm.py"
+  # The uv plugin doesn't pack the icon.
+  icon:
+    plugin: dump
+    source: .
+    stage:
+      - icon.svg
 
 config:
   options:
