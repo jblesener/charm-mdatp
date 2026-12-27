@@ -1,6 +1,6 @@
 type: charm
 name: mdatp
-title: Endpoint protection charm for Microsoft Defender
+title: Community charm for Microsoft Defender
 summary: Install and manage Microsoft Defender for Endpoint on Linux machines.
 description: |
   A machine subordinate charm that installs Microsoft Defender for Endpoint,

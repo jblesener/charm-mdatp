@@ -1,4 +1,4 @@
-# Endpoint protection charm for Microsoft Defender
+# Community charm for Microsoft Defender
 
 This charm installs and manages Microsoft Defender for Endpoint (`mdatp`) on
 Ubuntu Juju machines. Deploy it as a subordinate of the applications whose
