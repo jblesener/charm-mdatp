@@ -14,6 +14,9 @@ Source behavior is kept behind mockable host boundaries in `packages.py`,
 `mdatp.py`, and `system.py`. Tests must never access the host package database,
 systemd, real secrets, or the Defender cloud.
 
+Dependabot opens weekly pull requests for `uv.lock` and the pinned GitHub Actions;
+it changes a version range in `pyproject.toml` only if a new release falls outside it.
+
 ## Security
 
 - Never commit onboarding packages, tenant IDs, proxy credentials, or action

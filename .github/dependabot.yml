@@ -1,0 +1,35 @@
+version: 2
+
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    # Keep the lower bounds in pyproject.toml, because the charm supports a range of ops versions.
+    # The default strategy can raise them on every update.
+    versioning-strategy: increase-if-necessary
+    commit-message:
+      prefix: build
+    groups:
+      # Major updates get their own pull requests, so that they don't hold up the others.
+      python-minor:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns:
+          - "*"
