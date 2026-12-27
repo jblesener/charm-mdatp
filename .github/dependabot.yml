@@ -7,9 +7,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    # Keep the lower bounds in pyproject.toml, because the charm supports a range of ops versions.
-    # The default strategy can raise them on every update.
-    versioning-strategy: increase-if-necessary
+    # Keep the version ranges in pyproject.toml, because the charm supports a range of ops versions.
+    # increase-if-necessary still raises the lower bounds of packages with extras, like ops[testing].
+    # Don't ignore those packages instead: Dependabot drops the extras and would also ignore ops.
+    versioning-strategy: lockfile-only
     commit-message:
       prefix: build
     groups:
