@@ -10,6 +10,13 @@ description: |
   health, proxying, device tags, and scheduled or on-demand scans. Tenant
   onboarding data and proxy credentials are supplied only through Juju secrets.
 
+links:
+  documentation: https://github.com/jblesener/charm-mdatp/blob/main/README.md
+  issues: https://github.com/jblesener/charm-mdatp/issues
+  source: https://github.com/jblesener/charm-mdatp
+  website: https://charmhub.io/mdatp
+  contact: https://github.com/jblesener
+
 platforms:
   ubuntu-22.04-amd64:
     build-on: [ubuntu@22.04:amd64]
