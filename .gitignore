@@ -10,3 +10,6 @@ __pycache__/
 *.py[cod]
 .idea
 .vscode/
+
+# Local working notes
+FIXES.md

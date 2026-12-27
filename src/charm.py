@@ -28,6 +28,8 @@ class MdatpCharm(ops.CharmBase):
         framework.observe(self.on.upgrade_charm, self._on_full_reconcile)
         framework.observe(self.on.secret_changed, self._on_full_reconcile)
         framework.observe(self.on.update_status, self._on_update_status)
+        # Juju 4 can remove a unit before its stop hook runs, but it waits for this hook.
+        framework.observe(self.on["juju-info"].relation_broken, self._on_stop)
         framework.observe(self.on.stop, self._on_stop)
         framework.observe(self.on.remove, self._on_remove)
         framework.observe(self.on.scan_action, self._on_scan_action)
@@ -124,7 +126,7 @@ class MdatpCharm(ops.CharmBase):
             return
         event.set_results(dict(health))
 
-    def _on_stop(self, _event: ops.StopEvent) -> None:
+    def _on_stop(self, _event: ops.StopEvent | ops.RelationBrokenEvent) -> None:
         self.unit.status = ops.MaintenanceStatus("removing Defender")
         self._remove()
 
