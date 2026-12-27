@@ -364,7 +364,7 @@ lint = [
 ]
 unit = [
     { name = "coverage", extras = ["toml"], specifier = ">=7.15,<8" },
-    { name = "ops", extras = ["testing"], specifier = ">=2.17,<4" },
+    { name = "ops", extras = ["testing"], specifier = ">=3.11.0,<4" },
     { name = "pytest", specifier = ">=8,<10" },
 ]
 

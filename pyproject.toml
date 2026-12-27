@@ -14,7 +14,7 @@ lint = [
 ]
 unit = [
     "coverage[toml]>=7.15,<8",
-    "ops[testing]>=2.17,<4",
+    "ops[testing]>=3.11.0,<4",
     "pytest>=8,<10",
 ]
 integration = [
