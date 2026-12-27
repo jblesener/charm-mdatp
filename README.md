@@ -117,6 +117,7 @@ charmcraft pack
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contributor workflow.
+See [SECURITY.md](SECURITY.md) to report a vulnerability.
 See [RELEASING.md](RELEASING.md) for multi-base GitHub builds, Charmhub
 authentication, edge publication, channel promotion, rollback, and credential
 rotation.
