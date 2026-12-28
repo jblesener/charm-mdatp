@@ -176,7 +176,7 @@ def test_setting_device_tag_gives_up_after_retries(monkeypatch):
 def test_setting_device_tag_logs_mdatp_output(monkeypatch, caplog):
     fake, _ = _fake_run(
         [_result("[]")] * 12,
-        [_result("daemon is not running", returncode=1)] * 12,
+        [_result("daemon is not running, token=fake-value", returncode=1)] * 12,
     )
     monkeypatch.setattr("mdatp.run", fake)
 
@@ -184,6 +184,17 @@ def test_setting_device_tag_logs_mdatp_output(monkeypatch, caplog):
         _set_device_tag("atcdev-microk8s")
 
     assert "daemon is not running" in caplog.text
+    assert "fake-value" not in caplog.text
+
+
+def test_clearing_device_tag_logs_unexpected_failure(monkeypatch, caplog):
+    fake, _ = _fake_run([], [_result("daemon is not running", returncode=3)])
+    monkeypatch.setattr("mdatp.run", fake)
+
+    with pytest.raises(CommandError, match="^unable to clear the Microsoft Defender device tag$"):
+        _set_device_tag("")
+
+    assert "exited with status 3: daemon is not running" in caplog.text
 
 
 def test_wait_until_healthy_returns_once_healthy(monkeypatch):
