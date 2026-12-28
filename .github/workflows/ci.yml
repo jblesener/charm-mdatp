@@ -18,7 +18,7 @@ jobs:
     strategy:
       matrix:
         python: ["3.10", "3.12"]
-        ops: ["2.17.1", "3.11.0"]
+        ops: ["2.17.1", "locked"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -30,7 +30,7 @@ jobs:
       - run: uv run --group lint codespell .
       - run: uv run --group lint --group unit --group integration pyright
       - name: Test locked toolchain
-        if: matrix.ops == '3.11.0'
+        if: matrix.ops == 'locked'
         run: PYTHONPATH=src uv run --group unit pytest tests/unit
       - name: Test Juju 3.6-era Operator Framework
         if: matrix.ops == '2.17.1'
