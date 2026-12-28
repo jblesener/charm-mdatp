@@ -41,15 +41,21 @@ jobs:
       - name: Promote tested revision
         env:
           CHARMCRAFT_AUTH: ${{ secrets.CHARMHUB_CREDENTIALS }}
+          REVISION: ${{ inputs.revision }}
+          CHANNEL: ${{ inputs.channel }}
         run: >-
           charmcraft release mdatp
-          --revision "${{ inputs.revision }}"
-          --channel "latest/${{ inputs.channel }}"
+          --revision "$REVISION"
+          --channel "latest/$CHANNEL"
       - name: Record promotion
+        env:
+          REVISION: ${{ inputs.revision }}
+          CHANNEL: ${{ inputs.channel }}
+          ACTOR: ${{ github.actor }}
         run: |
           {
             echo "### Charmhub promotion"
-            echo "- Revision: \`${{ inputs.revision }}\`"
-            echo "- Channel: \`latest/${{ inputs.channel }}\`"
-            echo "- Actor: \`@${{ github.actor }}\`"
+            echo "- Revision: \`$REVISION\`"
+            echo "- Channel: \`latest/$CHANNEL\`"
+            echo "- Actor: \`@$ACTOR\`"
           } >> "$GITHUB_STEP_SUMMARY"
