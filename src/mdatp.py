@@ -19,6 +19,19 @@ TAG_SET_ATTEMPTS = 12
 TAG_SET_DELAY = 5
 HEALTH_WAIT_ATTEMPTS = 12
 HEALTH_WAIT_DELAY = 5
+# Fields of `mdatp health --output json` to return from the refresh-health action.
+# Juju allows only lowercase letters, digits, hyphens and periods in result names.
+HEALTH_RESULTS = {
+    "healthy": "healthy",
+    "licensed": "licensed",
+    "appVersion": "app-version",
+    "productExpiration": "product-expiration",
+    "realTimeProtectionEnabled": "real-time-protection-enabled",
+    "realTimeProtectionAvailable": "real-time-protection-available",
+    "automaticDefinitionUpdateEnabled": "automatic-definition-update-enabled",
+    "cloudEnabled": "cloud-enabled",
+    "edrDeviceTags": "edr-device-tags",
+}
 
 logger = logging.getLogger(__name__)
 
@@ -64,24 +77,17 @@ def _wait_until_healthy() -> None:
 
 
 def health() -> dict[str, str]:
-    """Return a non-secret subset of mdatp health."""
+    """Return a non-secret subset of mdatp health, keyed by action result name."""
     health_data = _health_data()
-    keys = (
-        "healthy",
-        "app_version",
-        "product_expiration",
-        "real_time_protection_enabled",
-        "real_time_protection_available",
-        "automatic_definition_update_enabled",
-        "cloud_enabled",
-        "licensed",
-        "edr_device_tags",
-    )
-    summary = {
-        key: str(health_data[key])
-        for key in keys
-        if key in health_data and health_data[key] is not None
-    }
+    summary = {}
+    for field, name in HEALTH_RESULTS.items():
+        value = health_data.get(field)
+        # Settings that an administrator can manage are nested, for example
+        # {"displayValue": true, "isManaged": false, "value": true}.
+        if isinstance(value, dict):
+            value = value.get("value")
+        if value is not None:
+            summary[name] = json.dumps(value) if isinstance(value, (dict, list)) else str(value)
     if health_data.get("healthy") is not True:
         raise HealthError("Microsoft Defender reports unhealthy")
     return summary

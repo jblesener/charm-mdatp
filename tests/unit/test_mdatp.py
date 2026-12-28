@@ -1,27 +1,53 @@
 import json
+import re
 
 import pytest
 
-from mdatp import _set_device_tag, _wait_until_healthy, health, scan
+from mdatp import HEALTH_RESULTS, _set_device_tag, _wait_until_healthy, health, scan
 from system import CommandError
 
 
+def _managed(value):
+    return {"displayValue": True, "isManaged": False, "value": value}
+
+
+# The format comes from mdatp 101.26102.0001; the values are those of a healthy machine.
+HEALTH_JSON = {
+    "$type": "getHealthAllResult",
+    "appVersion": "101.26102.0001",
+    "automaticDefinitionUpdateEnabled": _managed(True),
+    "cloudEnabled": _managed(True),
+    "edrDeviceTags": _managed([{"key": "GROUP", "value": "example"}]),
+    "edrMachineId": "machine-secret",
+    "healthIssues": [],
+    "healthy": True,
+    "licensed": True,
+    "machineGuid": "guid-secret",
+    "orgId": "tenant-secret",
+    "productExpiration": None,
+    "realTimeProtectionAvailable": True,
+    "realTimeProtectionEnabled": _managed(False),
+}
+
+
 def test_health_returns_only_selected_fields(monkeypatch):
-    payload = {
-        "healthy": True,
-        "licensed": True,
-        "org_id": "tenant-secret",
-        "device_id": "device-secret",
+    monkeypatch.setattr("mdatp.run", lambda *args, **kwargs: _result(json.dumps(HEALTH_JSON)))
+    assert health() == {
+        "healthy": "True",
+        "licensed": "True",
+        "app-version": "101.26102.0001",
+        "real-time-protection-enabled": "False",
+        "real-time-protection-available": "True",
+        "automatic-definition-update-enabled": "True",
+        "cloud-enabled": "True",
+        "edr-device-tags": '[{"key": "GROUP", "value": "example"}]',
     }
-    monkeypatch.setattr(
-        "mdatp.run",
-        lambda *args, **kwargs: type(
-            "Result", (), {"stdout": json.dumps(payload), "returncode": 0}
-        )(),
-    )
-    result = health()
-    assert result == {"healthy": "True", "licensed": "True"}
-    assert "org_id" not in result
+
+
+def test_health_result_names_are_valid_in_juju():
+    # Juju rejects the whole action if one name is invalid, and ops.testing doesn't check them.
+    for name in HEALTH_RESULTS.values():
+        assert re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", name)
 
 
 def test_health_rejects_unhealthy_agent(monkeypatch):
