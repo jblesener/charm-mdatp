@@ -64,6 +64,14 @@ def test_invalid_onboarding_is_blocked_without_host_changes(mocked_host):
     assert mocked_host == []
 
 
+def test_invalid_log_level_is_blocked_without_host_changes(mocked_host):
+    ctx = testing.Context(MdatpCharm)
+    state = ctx.run(ctx.on.config_changed(), testing.State(config={"log-level": "verbose"}))
+    assert isinstance(state.unit_status, testing.BlockedStatus)
+    assert "log-level" in state.unit_status.message
+    assert mocked_host == []
+
+
 def test_authenticated_proxy_secret_is_blocked(mocked_host):
     ctx = testing.Context(MdatpCharm)
     onboarding = testing.Secret(tracked_content={"onboarding": ONBOARDING}, owner=None)

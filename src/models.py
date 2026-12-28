@@ -49,6 +49,8 @@ class DesiredState:
         if schedule.scan_type not in {"quick", "full"}:
             raise ConfigurationError("scheduled-scan-type must be quick or full")
         _validate_time(schedule.time_of_day)
+        if not 1 <= schedule.day_of_week <= 7:
+            raise ConfigurationError("scheduled-scan-day must be from 1 to 7")
 
         pua_protection = _string(config, "pua-protection")
         if pua_protection not in {"off", "audit", "block"}:
@@ -86,7 +88,9 @@ class DesiredState:
     def managed_preferences(self, proxy: str | None) -> str:
         """Render Microsoft's managed JSON profile."""
         antivirus: dict[str, object] = {
-            "enforcementLevel": ("real_time" if self.real_time_protection else "disabled"),
+            # Defender ignores a managed "disabled" level, so use the supported level that
+            # turns real-time protection off.
+            "enforcementLevel": ("real_time" if self.real_time_protection else "on_demand"),
             "threatTypeSettings": [
                 {
                     "key": "potentially_unwanted_application",

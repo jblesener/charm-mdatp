@@ -45,9 +45,9 @@ class MdatpCharm(ops.CharmBase):
         self._reconcile(event, full=False)
 
     def _reconcile(self, event: ops.HookEvent | ops.ActionEvent, *, full: bool) -> dict[str, str]:
-        self._set_log_level()
         self.unit.status = ops.MaintenanceStatus("reconciling Defender")
         try:
+            self._set_log_level()
             state = DesiredState.from_config(self.config)
             charm_secrets = resolve_secrets(self)
             if full:
@@ -142,8 +142,9 @@ class MdatpCharm(ops.CharmBase):
 
     def _set_log_level(self) -> None:
         level = self.config.get("log-level", "info")
-        if isinstance(level, str):
-            logging.getLogger().setLevel(level.upper())
+        if level not in {"debug", "info", "warning", "error"}:
+            raise ConfigurationError("log-level must be debug, info, warning, or error")
+        logging.getLogger().setLevel(str(level).upper())
 
 
 if __name__ == "__main__":  # pragma: nocover
