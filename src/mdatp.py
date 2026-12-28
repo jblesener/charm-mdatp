@@ -9,7 +9,7 @@ from pathlib import Path
 
 from models import DesiredState
 from packages import package_version
-from system import CommandError, atomic_write, remove_if_present, run
+from system import CommandError, atomic_write, failure_detail, remove_if_present, run
 
 ONBOARDING_PATH = Path("/etc/opt/microsoft/mdatp/mdatp_onboard.json")
 MANAGED_CONFIG_PATH = Path("/etc/opt/microsoft/mdatp/managed/mdatp_managed.json")
@@ -142,6 +142,11 @@ def _set_device_tag(tag: str) -> None:
             check=False,
         )
         if result.returncode not in {0, 1, 2}:
+            logger.warning(
+                "mdatp edr tag remove exited with status %s: %s",
+                result.returncode,
+                failure_detail(result),
+            )
             raise CommandError("unable to clear the Microsoft Defender device tag")
         return
     # Right after boot Defender can take a while before it accepts tag changes or
@@ -175,7 +180,7 @@ def _set_device_tag(tag: str) -> None:
             result.returncode,
             attempt + 1,
             TAG_SET_ATTEMPTS,
-            " ".join(output.split())[:200] or "no output",
+            failure_detail(result),
         )
     raise CommandError(
         f"unable to set the Microsoft Defender device tag (status {result.returncode})"
