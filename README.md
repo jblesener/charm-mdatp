@@ -101,6 +101,11 @@ Refresh package/configuration and Defender health:
 juju run mdatp/0 refresh-health
 ```
 
+If Defender is healthy, the action returns `healthy`, `licensed`, `app-version`,
+`real-time-protection-enabled`, `real-time-protection-available`,
+`automatic-definition-update-enabled`, `cloud-enabled` and `edr-device-tags`, plus
+`product-expiration` when Defender reports one.
+
 Normal config reconciliation installs the newest `mdatp` package available from
 the selected channel. Transient apt lock or network failures are retried. A
 repository failure never removes a working Defender installation.

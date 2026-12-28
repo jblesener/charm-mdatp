@@ -108,6 +108,8 @@ def test_deployment_is_healthy_and_scannable(
     unit = _mdatp_unit(juju)
     health = juju.run(unit, "refresh-health", wait=900)
     assert health.results["healthy"].lower() == "true"
+    assert health.results["app-version"]
+    assert "real-time-protection-enabled" in health.results
     scan = juju.run(unit, "scan", {"type": "custom", "path": "/etc/apt"}, wait=900)
     assert scan.results["result"]
 
