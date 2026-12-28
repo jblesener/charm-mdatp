@@ -63,19 +63,21 @@ configuration, and a JSON health check succeed.
 
 | Option | Purpose |
 | --- | --- |
-| `proxy-secret` | Secret with a `proxy` key containing an unauthenticated static HTTP(S) proxy URL |
-| `repository-channel` | Microsoft channel: `prod`, `insiders-slow`, or `insiders-fast` |
-| `repository-mirror` | Optional Microsoft-compatible package mirror root |
+| `onboarding-secret` | Required. Secret with an `onboarding` key containing the JSON onboarding file. Until it is set and granted, the unit stays `waiting` and the charm doesn't install or configure Defender |
+| `proxy-secret` | Optional secret with a `proxy` key containing an unauthenticated static HTTP(S) proxy URL. Defender uses it for cloud traffic; the charm doesn't use it for package downloads |
+| `repository-channel` | Microsoft channel: `prod`, `insiders-slow`, or `insiders-fast`. Changing it requires a reinstall of `mdatp`, which the charm doesn't do |
+| `repository-mirror` | Optional Microsoft-compatible package mirror root (HTTP(S) URL). The signing key still comes from `packages.microsoft.com` |
 | `real-time-protection` | Enable or disable Defender real-time protection |
 | `pua-protection` | Potentially unwanted application policy: `off`, `audit`, or `block` |
 | `cloud-protection` | Enable or disable cloud-delivered protection |
-| `automatic-sample-submission` | Use `safe` or `none` sample-submission consent |
+| `automatic-sample-submission` | Enable or disable automatic sample submission, with `safe` consent when enabled |
 | `automatic-definition-update` | Enable automatic definition updates |
-| `scheduled-scan` | Disable scans, or schedule daily/weekly scans |
-| `scheduled-scan-type` | Weekly scan type (`quick` or `full`) |
-| `scheduled-scan-time` | Schedule start in `HH:MM` format |
-| `scheduled-scan-day` | Weekly day (`1` Sunday through `7` Saturday) |
+| `scheduled-scan` | Scan schedule: `disabled`, `daily` (always a quick scan), or `weekly` |
+| `scheduled-scan-type` | Scan type for `weekly` scans only: `quick` or `full` |
+| `scheduled-scan-time` | Start time of `daily` and `weekly` scans, in 24-hour `HH:MM` format |
+| `scheduled-scan-day` | Day for `weekly` scans only: `1` (Sunday) through `7` (Saturday) |
 | `device-tag` | Microsoft Defender `GROUP` tag for portal device-group rules |
+| `log-level` | Charm log level: `debug`, `info`, `warning`, or `error` |
 
 The charm writes managed Defender JSON to
 `/etc/opt/microsoft/mdatp/managed/mdatp_managed.json`. Enterprise policies
