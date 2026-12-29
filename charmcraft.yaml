@@ -107,11 +107,14 @@ config:
     repository-mirror:
       description: |
         Optional Microsoft-compatible package mirror root, such as
-        https://packages.microsoft.com. The charm appends /ubuntu/<release>.
+        https://packages.microsoft.com. The charm appends
+        /ubuntu/<release>/<repository-channel>.
       type: string
       default: ""
     real-time-protection:
-      description: Enable Microsoft Defender real-time protection.
+      description: |
+        Enable Microsoft Defender real-time protection. When disabled, Defender
+        scans files only during scheduled and on-demand scans.
       type: boolean
       default: true
     pua-protection:
@@ -143,7 +146,7 @@ config:
         - daily
         - weekly
     scheduled-scan-type:
-      description: Scan type used by the configured schedule.
+      description: Scan type for weekly scans. Daily scans ignore this option.
       type: string
       default: quick
       enum:

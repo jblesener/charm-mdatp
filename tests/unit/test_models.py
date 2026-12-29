@@ -50,11 +50,19 @@ def test_managed_preferences_are_deterministic():
         ({"repository-mirror": "file:///tmp/repo"}, "HTTP"),
         ({"device-tag": "bad\nvalue"}, "device-tag"),
         ({"pua-protection": "invalid"}, "pua-protection"),
+        ({"scheduled-scan-day": 0}, "scheduled-scan-day"),
+        ({"scheduled-scan-day": 8}, "scheduled-scan-day"),
     ],
 )
 def test_invalid_configuration_is_rejected(override, message):
     with pytest.raises(ConfigurationError, match=message):
         DesiredState.from_config(defaults(**override))
+
+
+def test_disabled_real_time_protection_uses_a_level_defender_accepts():
+    state = DesiredState.from_config(defaults(**{"real-time-protection": False}))
+    result = json.loads(state.managed_preferences(None))
+    assert result["antivirusEngine"]["enforcementLevel"] == "on_demand"
 
 
 def test_weekly_configuration_includes_scan_type():
